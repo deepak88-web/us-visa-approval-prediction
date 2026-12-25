@@ -28,6 +28,8 @@ class ClassificationMetricArtifact:
     f1_score:float
     precision_score:float
     recall_score:float
+    accuracy_score:float
+    roc_auc_score:float
 
 
 
@@ -35,6 +37,7 @@ class ClassificationMetricArtifact:
 class ModelTrainerArtifact:
     trained_model_file_path:str 
     metric_artifact:ClassificationMetricArtifact
+    metrics_file_path:str
 
 
 

@@ -1,7 +1,6 @@
 import os
 from dotenv import load_dotenv
 load_dotenv()
-from datetime import date
 
 DATABASE_NAME = "US-Visa"
 
@@ -22,7 +21,9 @@ MODEL_FILE_NAME = "model.pkl"
 
 
 TARGET_COLUMN = "case_status"
-CURRENT_YEAR = date.today().year
+# Latest yr_of_estab in the dataset. Fixed so that company_age does not change
+# with the calendar year between training and prediction.
+COMPANY_AGE_REFERENCE_YEAR = 2016
 PREPROCSSING_OBJECT_FILE_NAME = "preprocessing.pkl"
 SCHEMA_FILE_PATH = os.path.join("config", "schema.yaml")
 
@@ -68,7 +69,9 @@ MODEL TRAINER related constant start with MODEL_TRAINER var name
 MODEL_TRAINER_DIR_NAME: str = "model_trainer"
 MODEL_TRAINER_TRAINED_MODEL_DIR: str = "trained_model"
 MODEL_TRAINER_TRAINED_MODEL_NAME: str = "model.pkl"
-MODEL_TRAINER_EXPECTED_SCORE: float = 0.6
+# Minimum cross-validated F1 for Denied. Always predicting Denied scores about 0.50.
+MODEL_TRAINER_EXPECTED_SCORE: float = 0.55
+MODEL_TRAINER_METRICS_FILE_NAME: str = "metrics.json"
 MODEL_TRAINER_MODEL_CONFIG_FILE_PATH: str = os.path.join("config", "model.yaml")
 
 
