@@ -3,46 +3,61 @@ grid_search:
   module: sklearn.model_selection
   params:
     cv: 3
-    verbose: 3
+    scoring: f1
+    verbose: 1
 model_selection:
   module_0:
-    class: KNeighborsClassifier
-    module: sklearn.neighbors
+    class: XGBClassifier
+    module: xgboost
     params:
-      algorithm: kd_tree
-      weights: uniform
-      n_neighbors: 3
+      eval_metric: logloss
+      random_state: 42
+      n_estimators: 200
+      max_depth: 4
+      learning_rate: 0.05
     search_param_grid:
-      algorithm:
-      - auto
-      - ball_tree
-      - kd_tree
-      - brute
-      weights:
-      - uniform
-      - distance
-      n_neighbors:
+      max_depth:
       - 3
-      - 5
-      - 9
+      - 4
+      - 6
+      learning_rate:
+      - 0.05
+      - 0.1
+      n_estimators:
+      - 100
+      - 200
 
-      
   module_1:
+    class: CatBoostClassifier
+    module: catboost
+    params:
+      verbose: 0
+      allow_writing_files: false
+      random_state: 42
+      iterations: 300
+      depth: 6
+      learning_rate: 0.05
+    search_param_grid:
+      depth:
+      - 4
+      - 6
+      learning_rate:
+      - 0.05
+      - 0.1
+      iterations:
+      - 200
+      - 300
+
+  module_2:
     class: RandomForestClassifier
     module: sklearn.ensemble
     params:
-      max_depth: 10
-      max_features: sqrt
-      n_estimators: 3
+      random_state: 42
+      n_estimators: 200
     search_param_grid:
       max_depth:
       - 10
-      - 15
       - 20
-      max_features:
-      - sqrt
-      - log2
-      n_estimators:
-      - 3
+      min_samples_leaf:
+      - 1
       - 5
-      - 9

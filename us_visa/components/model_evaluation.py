@@ -2,7 +2,7 @@ from us_visa.entity.config_entity import ModelEvaluationConfig
 from us_visa.entity.artifact_entity import ModelTrainerArtifact, DataIngestionArtifact, ModelEvaluationArtifact
 from sklearn.metrics import f1_score
 from us_visa.exception import USvisaException
-from us_visa.constants import TARGET_COLUMN, CURRENT_YEAR
+from us_visa.constants import TARGET_COLUMN
 from us_visa.logger import logging
 import sys
 import pandas as pd
@@ -11,6 +11,7 @@ from us_visa.entity.s3_estimator import USvisaEstimator
 from dataclasses import dataclass
 from us_visa.entity.estimator import USvisaModel
 from us_visa.entity.estimator import TargetValueMapping
+from us_visa.utils.main_utils import prepare_features
 
 @dataclass
 class EvaluateModelResponse:
@@ -61,13 +62,10 @@ class ModelEvaluation:
         On Failure  :   Write an exception log and then raise an exception
         """
         try:
-            test_df = pd.read_csv(self.data_ingestion_artifact.test_file_path)
-            test_df['company_age'] = CURRENT_YEAR-test_df['yr_of_estab']
+            test_df = prepare_features(pd.read_csv(self.data_ingestion_artifact.test_file_path))
 
             x, y = test_df.drop(TARGET_COLUMN, axis=1), test_df[TARGET_COLUMN]
-            y = y.replace(
-                TargetValueMapping()._asdict()
-            )
+            y = y.map(TargetValueMapping()._asdict())
 
             # trained_model = load_object(file_path=self.model_trainer_artifact.trained_model_file_path)
             trained_model_f1_score = self.model_trainer_artifact.metric_artifact.f1_score

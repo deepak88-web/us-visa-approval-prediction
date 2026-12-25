@@ -14,7 +14,6 @@ from_root
 evidently==0.7.23
 dill
 PyYAML
-neuro_mf
 boto3
 mypy-boto3-s3
 botocore

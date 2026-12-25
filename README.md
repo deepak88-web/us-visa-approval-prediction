@@ -85,10 +85,28 @@ The training pipeline follows these stages:
 
 1. **Data Ingestion:** Retrieves visa application records from MongoDB and splits them into training and testing datasets.
 2. **Data Validation:** Checks the expected data schema and generates data drift reports using Evidently.
-3. **Data Transformation:** Processes numerical and categorical features and handles class imbalance.
-4. **Model Training:** Trains candidate classification models.
+3. **Data Transformation:** Cleans the data and processes numerical and categorical features.
+4. **Model Training:** Handles class imbalance with SMOTEENN and tunes candidate classification models.
 5. **Model Evaluation:** Evaluates the trained model and compares it against the existing model using F1 score.
 6. **Model Pushing:** Stores the accepted model in Amazon S3 for prediction.
+
+### 📊 Pipeline Evaluation Results
+
+The pipeline splits the dataset first (stratified 80/20: `20,384` train / `5,096` test) and fits the preprocessor on the training split only. `SMOTEENN` runs inside each cross-validation training fold, so validation folds and the test set keep their natural class distribution (test: `3,404` Certified, `1,692` Denied).
+
+XGBoost, CatBoost and Random Forest are compared on cross-validated F1 for `Denied = 1`. Random Forest was selected, with a cross-validated F1 of 0.618:
+
+| Metric | Held-out Test Score |
+|---|---|
+| Accuracy | 68.8% |
+| F1 Score (`Denied = 1`) | 0.610 |
+| Precision (`Denied = 1`) | 0.521 |
+| Recall (`Denied = 1`) | 0.736 |
+| ROC-AUC | 0.775 |
+
+Always predicting `Certified` would already reach 66.8% accuracy, which is why accuracy is not used to choose the model. Each training run saves its scores to `artifact/<timestamp>/model_trainer/metrics.json`.
+
+> **Note:** Earlier notebook outputs showed ~97% accuracy because `SMOTEENN` was applied to the full dataset before splitting.
 
 ## 🌐 Web Application
 

@@ -3,17 +3,16 @@ import sys
 import numpy as np
 import pandas as pd
 from scipy.sparse import issparse
-from imblearn.combine import SMOTEENN
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder, OrdinalEncoder, PowerTransformer
 from sklearn.compose import ColumnTransformer
 
-from us_visa.constants import TARGET_COLUMN, SCHEMA_FILE_PATH, CURRENT_YEAR
+from us_visa.constants import TARGET_COLUMN, SCHEMA_FILE_PATH
 from us_visa.entity.config_entity import DataTransformationConfig
 from us_visa.entity.artifact_entity import DataTransformationArtifact, DataIngestionArtifact, DataValidationArtifact
 from us_visa.exception import USvisaException
 from us_visa.logger import logging
-from us_visa.utils.main_utils import save_object, save_numpy_array_data, read_yaml_file, drop_columns
+from us_visa.utils.main_utils import save_object, save_numpy_array_data, read_yaml_file, drop_columns, prepare_features
 from us_visa.entity.estimator import TargetValueMapping
 
 
@@ -57,17 +56,21 @@ class DataTransformation:
         try:
             logging.info("Got numerical cols from schema config")
 
+            oh_columns = self._schema_config['oh_columns']
+            or_columns = self._schema_config['or_columns']
+            or_categories = self._schema_config['or_categories']
+            transform_columns = self._schema_config['transform_columns']
+
             numeric_transformer = StandardScaler()
             oh_transformer = OneHotEncoder(handle_unknown="ignore")
             ordinal_encoder = OrdinalEncoder(
-                handle_unknown="use_encoded_value", unknown_value=-1
+                categories=[or_categories[col] for col in or_columns],
+                handle_unknown="use_encoded_value",
+                unknown_value=-1,
             )
 
             logging.info("Initialized StandardScaler, OneHotEncoder, OrdinalEncoder")
 
-            oh_columns = self._schema_config['oh_columns']
-            or_columns = self._schema_config['or_columns']
-            transform_columns = self._schema_config['transform_columns']
             # Keep each input column in exactly one transformer. The two
             # power-transformed fields must not also pass through StandardScaler.
             num_features = [
@@ -121,7 +124,7 @@ class DataTransformation:
 
                 logging.info("Got train features and test features of Training dataset")
 
-                input_feature_train_df['company_age'] = CURRENT_YEAR-input_feature_train_df['yr_of_estab']
+                input_feature_train_df = prepare_features(input_feature_train_df)
 
                 logging.info("Added company_age column to the Training dataset")
 
@@ -145,7 +148,7 @@ class DataTransformation:
                 target_feature_test_df = test_df[TARGET_COLUMN]
 
 
-                input_feature_test_df['company_age'] = CURRENT_YEAR-input_feature_test_df['yr_of_estab']
+                input_feature_test_df = prepare_features(input_feature_test_df)
 
                 logging.info("Added company_age column to the Test dataset")
 
@@ -176,29 +179,17 @@ class DataTransformation:
 
                 logging.info("Used the preprocessor object to transform the test features")
 
-                logging.info("Applying SMOTEENN to training data only")
+                # Both sets keep their natural class distribution here. SMOTEENN runs
+                # in ModelTrainer, inside each cross-validation training fold.
+                if issparse(input_feature_train_arr):
+                    input_feature_train_arr = input_feature_train_arr.toarray()
+                if issparse(input_feature_test_arr):
+                    input_feature_test_arr = input_feature_test_arr.toarray()
 
-                smt = SMOTEENN(sampling_strategy="minority")
-
-                input_feature_train_final, target_feature_train_final = smt.fit_resample(
-                    input_feature_train_arr, target_feature_train_df
-                )
-
-                logging.info("Applied SMOTEENN on training dataset")
-
-                # Preserve the natural class distribution in the held-out test set.
-                input_feature_test_final = input_feature_test_arr
-                target_feature_test_final = target_feature_test_df
+                train_arr = np.c_[input_feature_train_arr, np.asarray(target_feature_train_df)]
+                test_arr = np.c_[input_feature_test_arr, np.asarray(target_feature_test_df)]
 
                 logging.info("Created train array and test array")
-
-                if issparse(input_feature_train_final):
-                    input_feature_train_final = input_feature_train_final.toarray()
-                if issparse(input_feature_test_final):
-                    input_feature_test_final = input_feature_test_final.toarray()
-
-                train_arr = np.c_[input_feature_train_final, np.asarray(target_feature_train_final)]
-                test_arr = np.c_[input_feature_test_final, np.asarray(target_feature_test_final)]
 
                 save_object(self.data_transformation_config.transformed_object_file_path, preprocessor)
                 save_numpy_array_data(self.data_transformation_config.transformed_train_file_path, array=train_arr)

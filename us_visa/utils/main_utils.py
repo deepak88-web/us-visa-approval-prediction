@@ -6,6 +6,7 @@ import dill
 import yaml
 from pandas import DataFrame
 
+from us_visa.constants import COMPANY_AGE_REFERENCE_YEAR
 from us_visa.exception import USvisaException
 from us_visa.logger import logging
 
@@ -93,6 +94,22 @@ def save_object(file_path: str, obj: object) -> None:
 
         logging.info("Exited the save_object method of utils")
 
+    except Exception as e:
+        raise USvisaException(e, sys) from e
+
+
+
+def prepare_features(df: DataFrame) -> DataFrame:
+    """
+    Clean the raw data and add company_age. Training and evaluation both use
+    this so that they always see the same features.
+    """
+    try:
+        df = df.copy()
+        # A few records have a negative employee count, which is a sign error.
+        df['no_of_employees'] = df['no_of_employees'].abs()
+        df['company_age'] = COMPANY_AGE_REFERENCE_YEAR - df['yr_of_estab']
+        return df
     except Exception as e:
         raise USvisaException(e, sys) from e
 
